@@ -33,3 +33,8 @@ export const adminList = () => call('/admin');
 export const adminSetAmount = (reference: string, amount: number) => call('/admin', { method: 'POST', body: JSON.stringify({ reference, amount }) });
 export const payment = (action: 'approve' | 'complete' | 'cancel' | 'incomplete', paymentId: string) => call('/payments', { method: 'POST', body: JSON.stringify({ action, paymentId }) });
 export const adminSetStatus = (reference: string, status: string) => call('/admin', { method: 'POST', body: JSON.stringify({ reference, status }) });
+// Test de réception Testnet (paiement de l'application vers le pionnier)
+export const testReceiveState = () => call('/testreceive');
+export const testReceiveClaim = () => call('/testreceive', { method: 'POST', body: JSON.stringify({ action: 'claim' }) });
+export const testReceiveAdmin = () => call('/testreceive', { method: 'POST', body: JSON.stringify({ action: 'admin' }) });
+export const testReceiveClose = () => call('/testreceive', { method: 'POST', body: JSON.stringify({ action: 'close' }) });

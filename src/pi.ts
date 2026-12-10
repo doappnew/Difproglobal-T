@@ -32,3 +32,10 @@ export async function payRequest(reference: string, amount: number): Promise<voi
     );
   });
 }
+
+// Test de réception : Pi n'envoie à un pionnier que s'il a accordé « payments » ET « wallet_address » dans cette session
+// (sinon la réponse est « missing_scope »). L'adresse publique n'est jamais lue ni stockée par l'application.
+export async function askReceiveScopes(): Promise<void> {
+  await init();
+  await window.Pi.authenticate(['username', 'payments', 'wallet_address'], onIncomplete);
+}
