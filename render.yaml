@@ -16,5 +16,10 @@ services:
         sync: false
       - key: PI_API_KEY
         sync: false
+      # Test de réception (Testnet uniquement). Valeurs saisies dans le tableau de bord Render, jamais ici.
+      - key: WALLET_PRIVATE_SEED
+        sync: false
+      - key: TEST_RECEIVE_ENABLED
+        sync: false
       - key: SESSION_SECRET
         generateValue: true

@@ -5,6 +5,7 @@ import { statusLabel } from '../data';
 import { Icon } from '../icons';
 import { Empty, ErrorBox, Loading } from '../ui';
 import type { Nav } from '../types';
+import { TestReceiveAdmin, TestReceiveCard } from './TestReceive';
 
 type ProfileProps = Nav & { user: string | null; role: string; onSession: (u: string | null, r: string) => void };
 
@@ -39,6 +40,7 @@ export function Profile({ go, user, role, onSession }: ProfileProps) {
           <p className="muted">La connexion s’effectue dans Pi Browser. DIFPROGLOBAL ne vous demandera jamais la phrase secrète de votre portefeuille.</p>
         </>
       )}
+      {user && <TestReceiveCard />}
       <div className="card menu">
         {item('doc', 'Mes demandes', () => go({ name: 'requests' }))}
         {item('globe', 'Opportunités', () => go({ name: 'opportunities' }))}
@@ -79,6 +81,7 @@ export function Admin() {
   const shown = (rows || []).filter(r => !filter || r.status === filter);
   return (
     <>
+      <TestReceiveAdmin />
       <p className="muted">Les droits sont vérifiés par le serveur à chaque action. Chaque changement est consigné et notifie le client.</p>
       <div className="chips" role="group" aria-label="Filtrer par statut">
         <button className={'chip' + (filter === '' ? ' on' : '')} onClick={() => setFilter('')}>Toutes ({(rows || []).length})</button>
