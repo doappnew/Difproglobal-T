@@ -50,6 +50,16 @@ export function TestReceiveAdmin() {
     if (!window.confirm('Clôturer les tests de réception ?')) return;
     try { await api.testReceiveClose(); load(); } catch (e) { setErr(api.errMsg(e)); }
   };
+  const stuck = d.rows.some((r: any) => ['reserved', 'created', 'submitted'].includes(r.status));
+  const resolve = async () => {
+    setErr('');
+    try {
+      const r = await api.testReceiveResolve();
+      const n = (s: string) => (r.results || []).filter((x: any) => x.status === s).length;
+      setErr(`Résultat : ${n('completed')} terminé(s), ${n('cancelled')} annulé(s), ${n('still_pending')} encore bloqué(s).`);
+      load();
+    } catch (e) { setErr(api.errMsg(e)); }
+  };
   return (
     <div className="card form">
       <b>Test de réception (Testnet)</b>
@@ -58,6 +68,7 @@ export function TestReceiveAdmin() {
       {d.rows.map((r: any, i: number) => (
         <span key={i} className="muted">{new Date(r.created_at).toLocaleString('fr-FR')} · {r.username} · {r.status}{r.last_error ? ` (${r.last_error})` : ''}</span>
       ))}
+      {stuck && <button className="gold sm" onClick={resolve}>Débloquer les paiements en attente</button>}
       {!d.closed && <button className="outline sm" onClick={close}>Clôturer les tests</button>}
     </div>
   );

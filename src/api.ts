@@ -1,11 +1,31 @@
 const BASE = '/api';
 const mem: Record<string, string> = {};
+// La session est gardée sur l'appareil (localStorage) pour rester connecté quand on ferme et rouvre l'application ;
+// repli sur sessionStorage puis sur la mémoire si le navigateur refuse le stockage.
 export const storage = {
-  get(k: string): string | null { try { return sessionStorage.getItem(k); } catch { return mem[k] ?? null; } },
-  set(k: string, v: string) { try { sessionStorage.setItem(k, v); } catch { mem[k] = v; } },
-  del(k: string) { try { sessionStorage.removeItem(k); } catch { delete mem[k]; } },
+  get(k: string): string | null {
+    try { const v = localStorage.getItem(k); if (v !== null) return v; } catch { /* stockage indisponible */ }
+    try { const v = sessionStorage.getItem(k); if (v !== null) return v; } catch { /* stockage indisponible */ }
+    return mem[k] ?? null;
+  },
+  set(k: string, v: string) {
+    mem[k] = v;
+    try { localStorage.setItem(k, v); return; } catch { /* stockage indisponible */ }
+    try { sessionStorage.setItem(k, v); } catch { /* mémoire seulement */ }
+  },
+  del(k: string) {
+    delete mem[k];
+    try { localStorage.removeItem(k); } catch { /* ignoré */ }
+    try { sessionStorage.removeItem(k); } catch { /* ignoré */ }
+  },
+};
+// Date d'expiration lue dans le jeton de session (la vérification réelle reste faite par le serveur).
+const expired = (t: string) => {
+  try { const p = JSON.parse(atob(t.split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))); return !(p.exp > Date.now() / 1000); }
+  catch { return true; }
 };
 let token: string | null = storage.get('dpg_token');
+if (token && expired(token)) { ['dpg_token', 'dpg_user', 'dpg_role'].forEach(k => storage.del(k)); token = null; }
 export const storedUser = () => storage.get('dpg_user');
 export const storedRole = () => storage.get('dpg_role') || 'user';
 export const errMsg = (x: unknown) => (x instanceof Error ? x.message : 'Une erreur est survenue');
@@ -19,7 +39,11 @@ export const setSession = (t: string | null, u?: string, role?: string) => {
 async function call(path: string, init: RequestInit = {}) {
   const r = await fetch(BASE + path, { ...init, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || 'Erreur réseau');
+  if (!r.ok) {
+    // Session refusée par le serveur (expirée) : on l'efface pour que l'écran demande de se reconnecter.
+    if (r.status === 401 && token) { setSession(null); window.dispatchEvent(new Event('dpg:logout')); }
+    throw new Error(d.error || 'Erreur réseau');
+  }
   return d;
 }
 export const login = (accessToken: string) => call('/auth', { method: 'POST', body: JSON.stringify({ accessToken }) });
@@ -38,3 +62,4 @@ export const testReceiveState = () => call('/testreceive');
 export const testReceiveClaim = () => call('/testreceive', { method: 'POST', body: JSON.stringify({ action: 'claim' }) });
 export const testReceiveAdmin = () => call('/testreceive', { method: 'POST', body: JSON.stringify({ action: 'admin' }) });
 export const testReceiveClose = () => call('/testreceive', { method: 'POST', body: JSON.stringify({ action: 'close' }) });
+export const testReceiveResolve = () => call('/testreceive', { method: 'POST', body: JSON.stringify({ action: 'resolve' }) });

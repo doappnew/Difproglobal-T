@@ -11,7 +11,7 @@ export const json = (statusCode: number, body: unknown) => ({
 const mac = (p: string) => createHmac('sha256', process.env.SESSION_SECRET!).update(p).digest();
 
 export function sign(uid: string): string {
-  const p = Buffer.from(JSON.stringify({ uid, exp: Math.floor(Date.now() / 1000) + 86400 })).toString('base64url');
+  const p = Buffer.from(JSON.stringify({ uid, exp: Math.floor(Date.now() / 1000) + 7 * 86400 })).toString('base64url');
   return `${p}.${mac(p).toString('base64url')}`;
 }
 

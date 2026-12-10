@@ -20,6 +20,7 @@ export type Store = {
   isClosed(): Promise<boolean>;
   taken(): Promise<number>;
   recoverable(): Promise<Row[]>;
+  pending(): Promise<Row[]>;
   adminRows(): Promise<any[]>;
   close(by: string): Promise<void>;
   notify(piUid: string, title: string): Promise<void>;
@@ -29,6 +30,7 @@ export type PiApi = {
   complete(id: string, txid: string): Promise<any>;
   cancel(id: string): Promise<any>;
   incompleteServer(): Promise<any>;
+  getPayment(id: string): Promise<any>;
 };
 export type Sender = (a: { to: string; amount: number; memo: string }) => Promise<string>;
 
@@ -71,6 +73,7 @@ export function createPiApi(apiKey: string): PiApi {
     complete: (id, txid) => call(`/payments/${enc(id)}/complete`, 'POST', { txid }),
     cancel: (id) => call(`/payments/${enc(id)}/cancel`, 'POST'),
     incompleteServer: () => call('/payments/incomplete_server_payments'),
+    getPayment: (id) => call(`/payments/${enc(id)}`),
   };
 }
 
@@ -81,6 +84,7 @@ export function createStellarSender(seed: string): Sender {
       const { Horizon, Keypair, TransactionBuilder, Operation, Asset, Memo } = (await import('@stellar/stellar-sdk')) as any;
       const server = new Horizon.Server(HORIZON);
       const kp = Keypair.fromSecret(seed);
+      console.log('test-receive wallet-public', kp.publicKey()); // adresse PUBLIQUE seulement (jamais la clé secrète)
       const account = await server.loadAccount(kp.publicKey());
       const fee = await server.fetchBaseFee();
       const tx = new TransactionBuilder(account, { fee: String(fee), networkPassphrase: PASSPHRASE, timebounds: await server.fetchTimebounds(180) })
@@ -126,6 +130,10 @@ export function supabaseStore(sb: ReturnType<typeof db>): Store {
       const { data } = await sb.from('test_receive').select(cols).in('status', ['reserved', 'created', 'submitted']).gt('updated_at', since).order('created_at').limit(10);
       return (data || []).map(norm);
     },
+    async pending() {
+      const { data } = await sb.from('test_receive').select(cols).in('status', ['reserved', 'created', 'submitted']).order('created_at').limit(20);
+      return (data || []).map(norm);
+    },
     async adminRows() {
       const { data } = await sb.from('test_receive').select('created_at,amount,status,txid,last_error,profiles(username)').order('created_at');
       return (data || []).map((r: any) => ({ created_at: r.created_at, amount: Number(r.amount), status: r.status, txid: r.txid, last_error: r.last_error, username: r.profiles?.username || '' }));
@@ -158,6 +166,8 @@ export function createTestReceive(deps: { store: Store; pi: PiApi | null; send: 
     try { await pi!.complete(identifier, txid); log('complete', 'ok'); return true; }
     catch (e: any) {
       log('complete', 'error', e?.code || e?.status);
+      // Diagnostic : adresses publiques et état de vérification vu par Pi (aucun secret).
+      try { const g: any = await pi!.getPayment(identifier); out(`test-receive diag from=${g?.from_address || '-'} to=${g?.to_address || '-'} verified=${g?.transaction?.verified} cancelled=${g?.status?.cancelled}`); } catch { /* ignoré */ }
       try { await pi!.complete(identifier, txid); log('complete-retry', 'ok'); return true; }
       catch (e2: any) { log('complete-retry', 'error', e2?.code || e2?.status); return false; }
     }
@@ -271,8 +281,45 @@ export function createTestReceive(deps: { store: Store; pi: PiApi | null; send: 
         const status = await withA2U(() => sequence(res.row));
         return json(200, { ok: true, status, amount: AMOUNT });
       }
-      if (b.action === 'admin' || b.action === 'close') {
+      if (b.action === 'admin' || b.action === 'close' || b.action === 'resolve') {
         if ((await store.role(uid)) !== 'admin') return json(403, { error: 'Accès réservé aux administrateurs' });
+        if (b.action === 'resolve') {
+          // Débloque les paiements restés ouverts : on tente de les terminer, sinon de les annuler chez Pi (la place est alors libérée).
+          if (!enabled) throw fail(404, 'not_found');
+          const results: { status: string }[] = [];
+          for (const r of await store.pending()) {
+            results.push(await withA2U(async () => {
+              if (r.pi_payment_id && r.txid && await finishAtPi(r.pi_payment_id, r.txid)) {
+                await store.patch(r.id, { status: 'completed', completed_at: new Date().toISOString() });
+                await store.notify(r.pi_uid, `Test de réception : vous avez reçu ${r.amount} Test-Pi. Merci !`).catch(() => {});
+                return { status: 'completed' };
+              }
+              if (r.pi_payment_id) {
+                try { await pi!.cancel(r.pi_payment_id); log('resolve-cancel', 'ok'); }
+                catch (e: any) {
+                  log('resolve-cancel', 'error', e?.code || e?.status);
+                  // Dernier recours : renvoyer depuis le portefeuille actuel (même mémo), puis terminer le paiement.
+                  if (r.to_address) {
+                    try {
+                      const txid = await send!({ to: r.to_address, amount: Number(r.amount), memo: r.pi_payment_id });
+                      log('resolve-resend', 'ok');
+                      await store.patch(r.id, { txid });
+                      if (await finishAtPi(r.pi_payment_id, txid)) {
+                        await store.patch(r.id, { status: 'completed', completed_at: new Date().toISOString() });
+                        await store.notify(r.pi_uid, `Test de réception : vous avez reçu ${r.amount} Test-Pi. Merci !`).catch(() => {});
+                        return { status: 'completed' };
+                      }
+                    } catch (e2: any) { log('resolve-resend', 'error', e2?.code || e2?.status); }
+                  }
+                  return { status: 'still_pending' };
+                }
+              }
+              await failRow(r.id, 'cancelled_by_admin');
+              return { status: 'cancelled' };
+            }));
+          }
+          return json(200, { ok: true, results });
+        }
         if (b.action === 'close') { const me = await store.profile(uid); await store.close(me?.username || uid); return json(200, { ok: true }); }
         return json(200, { enabled, max: MAX, amount: AMOUNT, closed: await store.isClosed(), rows: await store.adminRows() });
       }

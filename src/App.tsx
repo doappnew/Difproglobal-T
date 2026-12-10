@@ -48,6 +48,12 @@ export default function App() {
   }, [splash]);
 
   useEffect(() => {
+    const out = () => { setUser(null); setRole('user'); };
+    window.addEventListener('dpg:logout', out);
+    return () => window.removeEventListener('dpg:logout', out);
+  }, []);
+
+  useEffect(() => {
     const onPop = () => setStack(s => (s.length > 1 ? s.slice(0, -1) : s));
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
