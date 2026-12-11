@@ -63,7 +63,7 @@ export default function Home({ go }: Nav) {
       <Section title="Nos domaines">
         <div className="grid">
           {categories.map(c => (
-            <button key={c.id} className={'card cat' + (catImage[c.id] ? ' has-img' : '')} style={catImage[c.id] ? { backgroundImage: `linear-gradient(rgba(20,36,58,.74),rgba(20,36,58,.82)),url(${catImage[c.id]})` } : undefined} onClick={() => go({ name: 'explore', cat: c.id })}>
+            <button key={c.id} className={'card cat' + (catImage[c.id] ? ' has-img' : '')} style={catImage[c.id] ? ({ '--img': `url(${catImage[c.id]})` } as any) : undefined} onClick={() => go({ name: 'explore', cat: c.id })}>
               <span className="tile-ic"><Icon name={c.icon} size={22} /></span>
               <b>{c.name}</b>
               <span className="muted">{c.blurb}</span>
