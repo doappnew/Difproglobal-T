@@ -28,7 +28,17 @@ button.card{width:100%}
 .searchbar{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #D5DAE0;border-radius:14px;padding:4px 4px 4px 14px;color:var(--muted)}
 .searchbar input{flex:1;min-width:0;border:0;outline:0;font:inherit;background:none;min-height:44px;color:var(--ink)}
 .hero{position:relative;overflow:hidden;background:linear-gradient(155deg,var(--navy) 55%,var(--navy2));color:#fff;border-radius:20px;padding:26px 20px}
-.hero>*:not(.globe){position:relative}
+.hero>*:not(.globe):not(.slides):not(.shade){position:relative}
+.slides,.shade{position:absolute;inset:0}
+.slide{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 1.4s ease}
+.slide.on{opacity:1}
+.shade{background:linear-gradient(155deg,rgba(20,36,58,.9) 30%,rgba(20,36,58,.55))}
+@media (prefers-reduced-motion:reduce){.slide{transition:none}}
+.cat.has-img{background-size:cover;background-position:center;border-color:var(--navy)}
+.cat.has-img b{color:#fff}.cat.has-img .muted{color:#E3E8EE}
+.banner{height:160px;border-radius:16px;background-size:cover;background-position:center;background-color:#fff;border:1px solid var(--line)}
+.banner.short{height:110px}
+.banner.contain{background-size:contain;background-repeat:no-repeat}
 .hero small{color:var(--gold);font-weight:700;letter-spacing:.06em;font-size:12px}
 .hero h1{color:#fff;font-size:30px;margin:8px 0 10px}
 .hero p{color:#D9DEE5;margin-bottom:18px;max-width:46ch}

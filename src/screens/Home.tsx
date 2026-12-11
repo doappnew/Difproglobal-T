@@ -1,9 +1,27 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { categories, services } from '../data';
 import { Icon, Globe } from '../icons';
 import { Section, ServiceRow } from '../ui';
 import type { Nav } from '../types';
+import { heroSlides, catImage } from '../images';
+
+function HeroSlides() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const t = setInterval(() => { if (!document.hidden) setI(n => (n + 1) % heroSlides.length); }, 5000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <>
+      <div className="slides" aria-hidden="true">
+        {heroSlides.map((u, k) => <div key={u} className={'slide' + (k === i ? ' on' : '')} style={{ backgroundImage: `url(${u})` }} />)}
+      </div>
+      <div className="shade" aria-hidden="true" />
+    </>
+  );
+}
 
 const pillars = [
   { icon: 'bulb', title: 'Unir les idées', text: 'Une porte d’entrée unique pour exprimer votre besoin.' },
@@ -24,6 +42,7 @@ export default function Home({ go }: Nav) {
       </form>
 
       <section className="hero">
+        <HeroSlides />
         <Globe />
         <small>Diffusion Professionnelle Globale</small>
         <h1>L’Excellence Sans Frontières</h1>
@@ -44,7 +63,7 @@ export default function Home({ go }: Nav) {
       <Section title="Nos domaines">
         <div className="grid">
           {categories.map(c => (
-            <button key={c.id} className="card cat" onClick={() => go({ name: 'explore', cat: c.id })}>
+            <button key={c.id} className={'card cat' + (catImage[c.id] ? ' has-img' : '')} style={catImage[c.id] ? { backgroundImage: `linear-gradient(rgba(20,36,58,.74),rgba(20,36,58,.82)),url(${catImage[c.id]})` } : undefined} onClick={() => go({ name: 'explore', cat: c.id })}>
               <span className="tile-ic"><Icon name={c.icon} size={22} /></span>
               <b>{c.name}</b>
               <span className="muted">{c.blurb}</span>

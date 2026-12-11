@@ -5,6 +5,7 @@ import * as api from '../api';
 import { payRequest } from '../pi';
 import { Empty, ErrorBox, ServiceRow, usePrices, priceLabel } from '../ui';
 import type { Nav } from '../types';
+import { imageFor, catImage } from '../images';
 
 export function Explore({ go, q: q0, cat: cat0 }: Nav & { q?: string; cat?: string }) {
   const [q, setQ] = useState(q0 || '');
@@ -25,6 +26,7 @@ export function Explore({ go, q: q0, cat: cat0 }: Nav & { q?: string; cat?: stri
           <button key={c.id} className={'chip' + (cat === c.id ? ' on' : '')} onClick={() => setCat(c.id)}>{c.name}</button>
         ))}
       </div>
+      {cat && catImage[cat] && <div className="banner short" style={{ backgroundImage: `url(${catImage[cat]})` }} role="img" aria-label={catName(cat)} />}
       <p className="muted">{list.length} service{list.length > 1 ? 's' : ''} · exemples de démonstration · prix de test en π, à remplacer par les tarifs réels.</p>
       {list.length === 0 ? (
         <Empty title="Aucun résultat" text="Essayez un autre mot-clé ou un autre domaine." action={<button className="outline" onClick={() => { setQ(''); setCat(''); }}>Réinitialiser</button>} />
@@ -51,8 +53,10 @@ export function ServiceDetail({ go, id }: Nav & { id: string }) {
     } catch (x) { setErr(api.errMsg(x)); } finally { setBusy(false); }
   };
   const similar = services.filter(x => x.cat === s.cat && x.id !== s.id).slice(0, 3);
+  const img = imageFor(s.id, s.cat);
   return (
     <>
+      {img && <div className={'banner' + (img.includes('etapes') ? ' contain' : '')} style={{ backgroundImage: `url(${img})` }} role="img" aria-label={s.name} />}
       <div className="detail-head">
         <span className="tile-ic big"><Icon name={catIcon(s.cat)} size={30} /></span>
         <div>
