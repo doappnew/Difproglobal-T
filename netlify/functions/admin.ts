@@ -1,4 +1,4 @@
-import { db, json, verify, getFee } from './_lib';
+import { db, json, verify, getFees, FEE_MIN, FEE_MAX } from './_lib';
 
 const STATUSES = ['received', 'in_review', 'quote_sent', 'accepted', 'scheduled', 'done', 'refused'];
 const LABELS: Record<string, string> = { received: 'reçue', in_review: 'en cours d’examen', quote_sent: 'devis envoyé', accepted: 'acceptée', scheduled: 'programmée', done: 'terminée', refused: 'refusée' };
@@ -18,20 +18,25 @@ export const handler = async (e: any) => {
     if (error) return json(500, { error: 'Lecture impossible' });
     // Une demande dont les frais ne sont pas réglés n'est pas encore transmise à l'administrateur.
     const visible = (data || []).filter((r: any) => !r.fee_pi || r.fee_status === 'paid');
-    return json(200, { requests: visible, quote_fee_pi: await getFee(sb) });
+    const f = await getFees(sb);
+    return json(200, { requests: visible, quote_fee_pi: f.general, quote_fees: f.perService });
   }
   if (e.httpMethod === 'POST') {
     let b: any;
     try { b = JSON.parse(e.body || '{}'); } catch { return json(400, { error: 'Données invalides' }); }
 
     if (b.action === 'fee') {
-      // Frais de demande de devis : fixés ici par l'administrateur ; vide ou 0 = demandes gratuites.
+      // Frais de demande de devis : un montant par service (champ « service »), ou un montant général si « service » est absent.
+      // Entre 0,1 et 0,5 π ; vide ou 0 = supprimer (gratuit pour ce service).
       const n = b.amount === null || b.amount === '' || b.amount === undefined ? 0 : Number(b.amount);
-      if (!Number.isFinite(n) || n < 0 || n > 1000) return json(400, { error: 'Montant invalide' });
-      if (n === 0) await sb.from('app_settings').delete().eq('key', 'quote_fee_pi');
-      else await sb.from('app_settings').upsert({ key: 'quote_fee_pi', value: String(n), updated_at: new Date().toISOString() }, { onConflict: 'key' });
-      await log(`fee:${n}`, 'quote_fee_pi');
-      return json(200, { ok: true, quote_fee_pi: n || null });
+      const svc = b.service === undefined ? '' : String(b.service).trim();
+      if (!Number.isFinite(n) || n < 0 || (n > 0 && (n < FEE_MIN - 1e-9 || n > FEE_MAX + 1e-9))) return json(400, { error: `Les frais doivent être compris entre ${FEE_MIN} et ${FEE_MAX} π.` });
+      if (b.service !== undefined && (!svc || svc.length > 120)) return json(400, { error: 'Service invalide' });
+      const key = svc ? `quote_fee:${svc}` : 'quote_fee_pi';
+      if (n === 0) await sb.from('app_settings').delete().eq('key', key);
+      else await sb.from('app_settings').upsert({ key, value: String(n), updated_at: new Date().toISOString() }, { onConflict: 'key' });
+      await log(`fee:${n}`, svc || 'général');
+      return json(200, { ok: true });
     }
 
     if (b.action === 'quote') {

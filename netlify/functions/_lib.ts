@@ -27,11 +27,22 @@ export function verify(header?: string): string | null {
 }
 
 type Sb = ReturnType<typeof db>;
-// Frais de demande de devis (π) : réglage de l'administrateur. Absent ou nul = demande gratuite. Aucune valeur par défaut.
-export async function getFee(sb: Sb): Promise<number | null> {
-  const { data } = await sb.from('app_settings').select('value').eq('key', 'quote_fee_pi').single();
-  const n = Number(data?.value);
-  return Number.isFinite(n) && n > 0 ? n : null;
+// Frais de demande de devis (π) : réglage de l'administrateur. Un montant par service (clé « quote_fee:<service> »)
+// et, au besoin, un montant général (« quote_fee_pi »). Absent = demande gratuite. Aucune valeur par défaut.
+export const FEE_MIN = 0.1, FEE_MAX = 0.5;
+const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : null; };
+export async function getFees(sb: Sb): Promise<{ general: number | null; perService: Record<string, number> }> {
+  const { data } = await sb.from('app_settings').select('key,value');
+  const perService: Record<string, number> = {}; let general: number | null = null;
+  for (const r of (data || []) as any[]) {
+    if (r.key === 'quote_fee_pi') general = num(r.value);
+    else if (String(r.key).startsWith('quote_fee:') && num(r.value)) perService[String(r.key).slice(10)] = num(r.value)!;
+  }
+  return { general, perService };
+}
+export async function getFee(sb: Sb, service?: string): Promise<number | null> {
+  const f = await getFees(sb);
+  return (service && f.perService[service]) || f.general;
 }
 // Notification à tous les administrateurs (nouvelle demande, devis accepté…).
 export async function notifyAdmins(sb: Sb, title: string) {

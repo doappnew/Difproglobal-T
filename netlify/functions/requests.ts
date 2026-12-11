@@ -44,7 +44,7 @@ export const handler = async (e: any) => {
       return e2 ? json(500, { error: 'Commande non enregistrée' }) : json(201, { reference, amount_pi: price.price_pi });
     }
     // Frais de demande : lus en base, jamais envoyés par le navigateur. Sans frais, l'administrateur est prévenu tout de suite.
-    const fee = await getFee(sb);
+    const fee = await getFee(sb, service);
     const { error } = await sb.from('requests').insert({ reference, pi_uid: uid, service, description, location, budget, ...(fee ? { fee_pi: fee } : {}) });
     if (error) return json(500, { error: 'Demande non enregistrée' });
     if (!fee) await notifyAdmins(sb, `Nouvelle demande de devis ${reference} : ${service}`);

@@ -109,8 +109,9 @@ export function Quote({ user, go, service }: Props & { service?: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [done, setDone] = useState<{ ref: string; fee: number | null; paid: boolean } | null>(null);
-  const [fee, setFee] = useState<number | null>(null);
-  useEffect(() => { api.catalog().then(d => setFee(d.quote_fee_pi ?? null)).catch(() => {}); }, []);
+  const [fees, setFees] = useState<{ general: number | null; per: Record<string, number> }>({ general: null, per: {} });
+  useEffect(() => { api.catalog().then(d => setFees({ general: d.quote_fee_pi ?? null, per: d.quote_fees || {} })).catch(() => {}); }, []);
+  const fee: number | null = fees.per[f.service] || fees.general;
   if (!user) return <LoginNeeded go={go} text="Connectez-vous avec Pi pour envoyer une demande de devis." />;
   if (done) {
     const text = !done.fee

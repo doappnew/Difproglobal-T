@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import * as api from '../api';
 import { piLogin } from '../pi';
-import { statusLabel } from '../data';
+import { statusLabel, services } from '../data';
 import { Icon } from '../icons';
 import { Empty, ErrorBox, Loading } from '../ui';
 import type { Nav } from '../types';
@@ -65,10 +65,11 @@ const num = (v: FormDataEntryValue | null) => Number(String(v || '').replace(','
 export function Admin() {
   const [rows, setRows] = useState<any[] | null>(null);
   const [fee, setFee] = useState<number | null>(null);
+  const [fees, setFees] = useState<Record<string, number>>({});
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
   const [filter, setFilter] = useState('');
-  const load = () => api.adminList().then(d => { setRows(d.requests); setFee(d.quote_fee_pi ?? null); }).catch(e => setErr(api.errMsg(e)));
+  const load = () => api.adminList().then(d => { setRows(d.requests); setFee(d.quote_fee_pi ?? null); setFees(d.quote_fees || {}); }).catch(e => setErr(api.errMsg(e)));
   useEffect(() => { load(); }, []);
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setErr(''); setNote('');
@@ -81,13 +82,25 @@ export function Admin() {
     <>
       <TestReceiveAdmin />
       <p className="muted">Les droits sont vérifiés par le serveur à chaque action. Chaque changement est consigné et notifie le client.</p>
-      <form className="card form" onSubmit={e => { e.preventDefault(); const v = String(new FormData(e.currentTarget).get('fee') || '').trim(); run(() => api.adminSetFee(v === '' ? 0 : num(v)), v === '' || num(v) === 0 ? 'Demandes de devis gratuites.' : 'Frais de demande enregistrés.'); }}>
-        <b>Frais de demande de devis</b>
-        <span className="muted">{fee ? `Actuellement : ${fee} π par demande, payés par le client à l’envoi.` : 'Actuellement : aucun frais (demandes gratuites).'} Laissez vide pour supprimer les frais.</span>
-        <div className="row">
-          <input className="field" name="fee" inputMode="decimal" defaultValue={fee ?? ''} placeholder="Ex. 0.5" aria-label="Frais en π" style={{ flex: 1 }} />
-          <button className="outline sm">Enregistrer</button>
-        </div>
+      <form className="card form" onSubmit={e => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        const changes: [string, number][] = [];
+        for (const s of services) { const n = Number(fd.get('fee:' + s.name) || 0); if (n !== (fees[s.name] || 0)) changes.push([s.name, n]); }
+        run(async () => { for (const [name, n] of changes) await api.adminSetFee(n, name); }, changes.length ? 'Frais enregistrés.' : 'Aucun changement.');
+      }}>
+        <b>Frais de demande de devis, par service</b>
+        <span className="muted">Le client les paie en π avant l’envoi de sa demande ; le prestataire ne voit la demande qu’après ce paiement. Entre 0,1 et 0,5 π. « Aucun » = demande gratuite pour ce service.</span>
+        {services.map(s => (
+          <label key={s.id}>{s.name}
+            <select className="field" name={'fee:' + s.name} defaultValue={String(fees[s.name] ?? '')}>
+              <option value="">Aucun frais</option>
+              {[0.1, 0.2, 0.3, 0.4, 0.5].map(v => <option key={v} value={String(v)}>{String(v).replace('.', ',')} π</option>)}
+            </select>
+          </label>
+        ))}
+        <button className="gold sm">Enregistrer les frais</button>
+        {fee ? <span className="muted">Montant général déjà enregistré : {fee} π (s’applique aux services sans montant propre).</span> : null}
       </form>
       <div className="chips" role="group" aria-label="Filtrer par statut">
         <button className={'chip' + (filter === '' ? ' on' : '')} onClick={() => setFilter('')}>Toutes ({(rows || []).length})</button>
