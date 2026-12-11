@@ -12,17 +12,28 @@ const LoginNeeded = ({ go, text }: { go: Nav['go']; text: string }) => (
   <Empty title="Connexion requise" text={text} action={<button className="gold" onClick={() => go({ name: 'profile' })}>Aller au profil</button>} />
 );
 
+const fr = (d: string) => d.split('-').reverse().join('/');
+
 export function Requests({ user, go }: Props) {
   const [rows, setRows] = useState<any[] | null>(null);
   const [err, setErr] = useState('');
   const [paying, setPaying] = useState('');
   const [note, setNote] = useState('');
+  const [sure, setSure] = useState('');
   const load = () => api.listRequests().then(d => setRows(d.requests)).catch(e => setErr(api.errMsg(e)));
   useEffect(() => { if (user) load(); }, [user]);
-  const pay = async (r: any) => {
-    setPaying(r.reference); setErr(''); setNote('');
-    try { await payRequest(r.reference, Number(r.amount_pi)); setNote('Paiement reçu pour ' + r.reference + '. Merci !'); await load(); }
-    catch (e) { setErr(api.errMsg(e)); await load(); } finally { setPaying(''); }
+  const pay = async (r: any, kind: 'fee' | 'service') => {
+    setPaying(r.reference + kind); setErr(''); setNote('');
+    try {
+      await payRequest(r.reference, Number(kind === 'fee' ? r.fee_pi : r.amount_pi), kind);
+      setNote(kind === 'fee' ? 'Frais reçus : votre demande ' + r.reference + ' est transmise.' : 'Paiement reçu pour ' + r.reference + '. Votre service va être programmé. Merci !');
+      await load();
+    } catch (e) { setErr(api.errMsg(e)); await load(); } finally { setPaying(''); }
+  };
+  const refuse = async (r: any) => {
+    setErr(''); setNote('');
+    try { await api.refuseQuote(r.reference); setNote('Devis ' + r.reference + ' refusé.'); setSure(''); await load(); }
+    catch (e) { setErr(api.errMsg(e)); await load(); }
   };
   if (!user) return <LoginNeeded go={go} text="Connectez-vous avec Pi pour suivre vos demandes." />;
   if (!rows && err) return <ErrorBox text={err} />;
@@ -32,19 +43,35 @@ export function Requests({ user, go }: Props) {
     <div className="stack">
       {note && <div className="card note" role="status">{note}</div>}
       {err && <ErrorBox text={err} />}
-      {rows.map(r => (
-        <div key={r.reference} className="card req">
-          <div className="req-top"><b>{r.service}</b><span className={'st ' + r.status}>{statusLabel[r.status] || r.status}</span></div>
-          <span className="muted">Réf. {r.reference} · {new Date(r.created_at).toLocaleDateString('fr-FR')}</span>
-          {r.payment_status === 'paid' && <span className="st done">Payé · {Number(r.amount_pi)} π</span>}
-          {r.payment_status !== 'paid' && r.amount_pi && r.status !== 'refused' && (
-            <>
-              <span className="muted">Montant du devis : <b>{Number(r.amount_pi)} π</b>. Vous confirmez le paiement dans Pi Browser.</span>
-              <button className="gold" disabled={paying === r.reference} onClick={() => pay(r)}>{paying === r.reference ? 'Paiement en cours…' : `Payer ${Number(r.amount_pi)} π`}</button>
-            </>
-          )}
-        </div>
-      ))}
+      {rows.map(r => {
+        const feeDue = r.fee_pi && r.fee_status !== 'paid' && r.status !== 'refused';
+        const payable = !feeDue && r.amount_pi && r.payment_status !== 'paid' && r.status !== 'refused';
+        return (
+          <div key={r.reference} className="card req">
+            <div className="req-top"><b>{r.service}</b><span className={'st ' + r.status}>{statusLabel[r.status] || r.status}</span></div>
+            <span className="muted">Réf. {r.reference} · {new Date(r.created_at).toLocaleDateString('fr-FR')}</span>
+            {feeDue && (
+              <>
+                <span className="muted">Frais de demande de devis : <b>{Number(r.fee_pi)} π</b>. Votre demande est transmise au prestataire une fois les frais payés dans Pi Browser.</span>
+                <button className="gold" disabled={!!paying} onClick={() => pay(r, 'fee')}>{paying === r.reference + 'fee' ? 'Paiement en cours…' : `Payer les frais · ${Number(r.fee_pi)} π`}</button>
+              </>
+            )}
+            {!feeDue && r.status === 'received' && !r.amount_pi && <span className="muted">Demande transmise. Le prestataire prépare votre devis.</span>}
+            {r.quote_details && <div className="note"><b>Devis du prestataire</b><p className="pre">{r.quote_details}</p></div>}
+            {r.payment_status === 'paid' && <span className="st done">Payé · {Number(r.amount_pi)} π</span>}
+            {r.status === 'scheduled' && r.scheduled_for && <div className="note"><b>Service programmé le {fr(r.scheduled_for)}</b>{r.schedule_note && <p className="pre">{r.schedule_note}</p>}</div>}
+            {payable && (
+              <>
+                <span className="muted">Montant du devis : <b>{Number(r.amount_pi)} π</b>. En payant, vous acceptez le devis ; vous confirmez le paiement dans Pi Browser.</span>
+                <button className="gold" disabled={!!paying} onClick={() => pay(r, 'service')}>{paying === r.reference + 'service' ? 'Paiement en cours…' : `Payer ${Number(r.amount_pi)} π`}</button>
+                {r.status === 'quote_sent' && r.payment_status === 'none' && (sure === r.reference
+                  ? <div className="row"><button className="outline" onClick={() => refuse(r)}>Confirmer le refus</button><button className="link" onClick={() => setSure('')}>Annuler</button></div>
+                  : <button className="outline" disabled={!!paying} onClick={() => setSure(r.reference)}>Refuser le devis</button>)}
+              </>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -81,17 +108,32 @@ export function Quote({ user, go, service }: Props & { service?: string }) {
   const [f, setF] = useState({ service: first, description: '', location: '', budget: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [ref, setRef] = useState('');
+  const [done, setDone] = useState<{ ref: string; fee: number | null; paid: boolean } | null>(null);
+  const [fee, setFee] = useState<number | null>(null);
+  useEffect(() => { api.catalog().then(d => setFee(d.quote_fee_pi ?? null)).catch(() => {}); }, []);
   if (!user) return <LoginNeeded go={go} text="Connectez-vous avec Pi pour envoyer une demande de devis." />;
-  if (ref) return <Empty title="Demande enregistrée" text={'Votre numéro de référence : ' + ref + '. Suivez la réponse dans Mes demandes et Alertes.'} action={<button className="gold" onClick={() => go({ name: 'requests' })}>Voir mes demandes</button>} />;
+  if (done) {
+    const text = !done.fee
+      ? 'Votre numéro de référence : ' + done.ref + '. Le prestataire prépare votre devis ; suivez la réponse dans Mes demandes et Alertes.'
+      : done.paid
+        ? 'Frais reçus. Votre demande ' + done.ref + ' est transmise au prestataire. Vous serez prévenu dès que le devis est prêt.'
+        : 'Demande ' + done.ref + ' enregistrée, mais pas encore transmise : réglez les frais de ' + done.fee + ' π dans Mes demandes.';
+    return <Empty title={done.fee && !done.paid ? 'Frais à payer' : 'Demande enregistrée'} text={text} action={<button className="gold" onClick={() => go({ name: 'requests' })}>Voir mes demandes</button>} />;
+  }
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setErr('');
-    try { const d = await api.createRequest(f); setRef(d.reference); } catch (x) { setErr(api.errMsg(x)); } finally { setBusy(false); }
+    try {
+      const d = await api.createRequest(f);
+      let paid = false;
+      if (d.fee_pi) { try { await payRequest(d.reference, Number(d.fee_pi), 'fee'); paid = true; } catch { /* reste à payer dans Mes demandes */ } }
+      setDone({ ref: d.reference, fee: d.fee_pi ? Number(d.fee_pi) : null, paid });
+    } catch (x) { setErr(api.errMsg(x)); } finally { setBusy(false); }
   };
   const on = (k: 'service' | 'description' | 'location' | 'budget') => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   return (
     <form onSubmit={submit} className="form">
       <p className="muted">Seules les informations utiles à votre demande sont demandées.</p>
+      {fee && <div className="note">Frais de demande de devis : <b>{fee} π</b>, payés dans Pi Browser après l’envoi. Votre demande est transmise au prestataire une fois les frais reçus. Le prix du service vous sera ensuite proposé dans le devis : vous pourrez le payer ou le refuser.</div>}
       <label>Service recherché
         <select className="field" value={f.service} onChange={on('service')} required>
           <option value="">Choisir un service…</option>
@@ -108,7 +150,7 @@ export function Quote({ user, go, service }: Props & { service?: string }) {
         <input className="field" value={f.budget} onChange={on('budget')} maxLength={60} />
       </label>
       {err && <ErrorBox text={err} />}
-      <button className="gold wide" disabled={busy}>{busy ? 'Envoi…' : 'Envoyer la demande'}</button>
+      <button className="gold wide" disabled={busy}>{busy ? 'Envoi…' : fee ? `Envoyer et payer les frais (${fee} π)` : 'Envoyer la demande'}</button>
     </form>
   );
 }

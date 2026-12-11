@@ -32,7 +32,7 @@ export const services: Service[] = [
 ];
 
 export const statusLabel: Record<string, string> = {
-  received: 'Reçue', in_review: 'En cours', quote_sent: 'Devis envoyé', accepted: 'Acceptée', done: 'Terminée', refused: 'Refusée',
+  received: 'Reçue', in_review: 'En cours', quote_sent: 'Devis envoyé', accepted: 'Acceptée', scheduled: 'Programmée', done: 'Terminée', refused: 'Refusée',
 };
 export const catName = (id: string) => categories.find(c => c.id === id)?.name ?? id;
 export const catIcon = (id: string) => categories.find(c => c.id === id)?.icon ?? 'spark';

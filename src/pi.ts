@@ -17,12 +17,12 @@ export async function piLogin(): Promise<string> {
 }
 
 // Paiement en Pi d'une demande. Le montant est fixé et revérifié par le serveur.
-export async function payRequest(reference: string, amount: number): Promise<void> {
+export async function payRequest(reference: string, amount: number, kind: 'fee' | 'service' = 'service'): Promise<void> {
   await init();
   await window.Pi.authenticate(['username', 'payments'], onIncomplete);
   await new Promise<void>((resolve, reject) => {
     window.Pi.createPayment(
-      { amount, memo: `DIFPROGLOBAL ${reference}`, metadata: { reference } },
+      { amount, memo: `DIFPROGLOBAL ${reference}${kind === 'fee' ? ' frais de demande' : ''}`, metadata: { reference, kind } },
       {
         onReadyForServerApproval: (id: string) => { api.payment('approve', id).catch(reject); },
         onReadyForServerCompletion: (id: string) => { api.payment('complete', id).then(() => resolve(), reject); },

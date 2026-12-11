@@ -24,3 +24,10 @@ Connectez-vous une fois avec Pi, puis dans Supabase > SQL Editor : `update profi
 Le fichier `render.yaml` décrit le service. Le serveur `server/index.ts` sert le site et l'API sous `/api/*`.
 Variables à saisir dans Render : `SUPABASE_SERVICE_ROLE_KEY`, `PI_API_KEY` (`SESSION_SECRET` est générée automatiquement). Build : `npm install --include=dev && npm run build`, démarrage : `npm start`.
 Netlify reste possible (`netlify.toml` redirige /api/* vers les fonctions).
+
+## Mécanisme de devis
+1. Le client choisit un service et envoie une demande de devis. Si l'administrateur a fixé des **frais de demande** (Espace administrateur), le client les paie en Pi à l'envoi ; sans frais, la demande est gratuite. Aucune valeur par défaut.
+2. L'administrateur reçoit la demande (après paiement des frais), remplit les **détails** et le **prix** du devis, puis l'envoie au client.
+3. Le client voit le devis dans « Mes demandes » : **Payer** (vaut acceptation, la demande passe à « Acceptée ») ou **Refuser**.
+4. Après paiement, l'administrateur est prévenu et **programme le service** (date + précisions) ; le client est prévenu.
+Les montants sont toujours relus en base côté serveur ; le navigateur ne fixe jamais un prix.

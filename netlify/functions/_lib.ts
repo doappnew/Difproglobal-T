@@ -25,3 +25,17 @@ export function verify(header?: string): string | null {
     return d.exp > Date.now() / 1000 ? String(d.uid) : null;
   } catch { return null; }
 }
+
+type Sb = ReturnType<typeof db>;
+// Frais de demande de devis (π) : réglage de l'administrateur. Absent ou nul = demande gratuite. Aucune valeur par défaut.
+export async function getFee(sb: Sb): Promise<number | null> {
+  const { data } = await sb.from('app_settings').select('value').eq('key', 'quote_fee_pi').single();
+  const n = Number(data?.value);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+// Notification à tous les administrateurs (nouvelle demande, devis accepté…).
+export async function notifyAdmins(sb: Sb, title: string) {
+  const { data } = await sb.from('profiles').select('pi_uid').eq('role', 'admin');
+  const rows = (data || []).map((a: any) => ({ pi_uid: a.pi_uid, title }));
+  if (rows.length) await sb.from('notifications').insert(rows);
+}

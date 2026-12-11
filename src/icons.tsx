@@ -35,13 +35,7 @@ export function Icon({ name, size = 24 }: { name: string; size?: number }) {
 }
 
 export function Logo({ size = 36 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 40 40" width={size} height={size} role="img" aria-label="DIFPROGLOBAL" className="logo-mark">
-      <rect width="40" height="40" rx="10" fill="#C8A45D" />
-      <path d="M13 11h6a9 9 0 0 1 0 18h-6z" fill="none" stroke="#14243A" strokeWidth="3" strokeLinejoin="round" />
-      <path d="M7 26c7 8 19 8 26-2" fill="none" stroke="#14243A" strokeWidth="1.6" strokeLinecap="round" opacity=".55" />
-    </svg>
-  );
+  return <img src="/brand/logo-192.png" width={size} height={size} alt="DIFPROGLOBAL" className="logo-mark" />;
 }
 
 export function Globe() {

@@ -56,6 +56,10 @@ export const markRead = (id: string) => call('/notifications', { method: 'POST',
 export const adminList = () => call('/admin');
 export const adminSetAmount = (reference: string, amount: number) => call('/admin', { method: 'POST', body: JSON.stringify({ reference, amount }) });
 export const payment = (action: 'approve' | 'complete' | 'cancel' | 'incomplete', paymentId: string) => call('/payments', { method: 'POST', body: JSON.stringify({ action, paymentId }) });
+export const refuseQuote = (reference: string) => call('/requests', { method: 'POST', body: JSON.stringify({ action: 'refuse', reference }) });
+export const adminQuote = (reference: string, amount: number, details: string) => call('/admin', { method: 'POST', body: JSON.stringify({ action: 'quote', reference, amount, details }) });
+export const adminSchedule = (reference: string, date: string, note: string) => call('/admin', { method: 'POST', body: JSON.stringify({ action: 'schedule', reference, date, note }) });
+export const adminSetFee = (amount: number) => call('/admin', { method: 'POST', body: JSON.stringify({ action: 'fee', amount }) });
 export const adminSetStatus = (reference: string, status: string) => call('/admin', { method: 'POST', body: JSON.stringify({ reference, status }) });
 // Test de réception Testnet (paiement de l'application vers le pionnier)
 export const testReceiveState = () => call('/testreceive');

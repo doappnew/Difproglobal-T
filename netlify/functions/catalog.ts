@@ -1,8 +1,9 @@
-import { db, json } from './_lib';
+import { db, json, getFee } from './_lib';
 
-// Prix publics des services (lecture seule). Le serveur relit toujours le prix en base au moment de la commande.
+// Prix publics des services et frais de demande de devis (lecture seule). Le serveur relit toujours les montants en base au moment du paiement.
 export const handler = async (e: any) => {
   if (e.httpMethod !== 'GET') return json(405, { error: 'Méthode non autorisée' });
-  const { data, error } = await db().from('service_prices').select('service_id,price_pi,is_test');
-  return error ? json(500, { error: 'Lecture impossible' }) : json(200, { prices: data });
+  const sb = db();
+  const { data, error } = await sb.from('service_prices').select('service_id,price_pi,is_test');
+  return error ? json(500, { error: 'Lecture impossible' }) : json(200, { prices: data, quote_fee_pi: await getFee(sb) });
 };
