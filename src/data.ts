@@ -1,5 +1,4 @@
-// DÉMONSTRATION : les offres ci-dessous ne sont pas confirmées et n'ont aucun tarif.
-// À remplacer par un catalogue géré depuis l'administration (base de données).
+// Catalogue des services. Les prix ne sont pas dans ce fichier : le tarif est fixé dans chaque devis.
 export type Category = { id: string; name: string; icon: string; blurb: string };
 export type Service = { id: string; name: string; cat: string; summary: string; benefits: string[]; zone: string };
 

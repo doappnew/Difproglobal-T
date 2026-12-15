@@ -38,7 +38,6 @@ export function ServiceRow({ s, onOpen }: { s: Service; onOpen: () => void }) {
         <b>{s.name}</b>
         <span className="muted block">{catName(s.cat)} · {priceLabel(price)}</span>
       </span>
-      <span className="tag">Démo</span>
       <span className="chev"><Icon name="chevron" size={18} /></span>
     </button>
   );

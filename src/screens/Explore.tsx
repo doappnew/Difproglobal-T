@@ -27,7 +27,7 @@ export function Explore({ go, q: q0, cat: cat0 }: Nav & { q?: string; cat?: stri
         ))}
       </div>
       {cat && catImage[cat] && <div className="banner short" style={{ backgroundImage: `url(${catImage[cat]})` }} role="img" aria-label={catName(cat)} />}
-      <p className="muted">{list.length} service{list.length > 1 ? 's' : ''} · exemples de démonstration · prix de test en π, à remplacer par les tarifs réels.</p>
+      <p className="muted">{list.length} service{list.length > 1 ? 's' : ''} · prix de test en π, ou sur devis.</p>
       {list.length === 0 ? (
         <Empty title="Aucun résultat" text="Essayez un autre mot-clé ou un autre domaine." action={<button className="outline" onClick={() => { setQ(''); setCat(''); }}>Réinitialiser</button>} />
       ) : (
@@ -62,7 +62,7 @@ export function ServiceDetail({ go, id }: Nav & { id: string }) {
         <div>
           <h1>{s.name}</h1>
           <span className="muted">{catName(s.cat)}</span>
-          <div className="tags"><span className="tag">Démonstration</span><span className="tag plain">{priceLabel(price)}</span></div>
+          <div className="tags"><span className="tag plain">{priceLabel(price)}</span></div>
         </div>
       </div>
       <p>{s.summary}</p>
@@ -74,7 +74,6 @@ export function ServiceDetail({ go, id }: Nav & { id: string }) {
         <div><span className="muted">Zone desservie</span><b>{s.zone}</b></div>
         <div><span className="muted">Paiement</span><b>{price ? `${price.price_pi} π${price.is_test ? ' (prix de test)' : ''}, payable en Pi` : 'Sur devis, paiement en Pi après accord'}</b></div>
         <div><span className="muted">Contact</span><b>Échanges dans l’application</b></div>
-        <div><span className="muted">Statut</span><b>Publié (démonstration)</b></div>
       </div>
       {err && <ErrorBox text={err} />}
       {price && <button className="gold wide" disabled={busy} onClick={buy}>{busy ? 'Paiement en cours…' : api.storedUser() ? `Payer maintenant · ${price.price_pi} π` : 'Se connecter pour payer'}</button>}

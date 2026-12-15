@@ -73,7 +73,6 @@ export default function Home({ go }: Nav) {
       </Section>
 
       <Section title="Services recommandés" action={<button className="link" onClick={() => go({ name: 'explore' })}>Tout voir</button>}>
-        <p className="muted">Exemples de démonstration : offres et tarifs en cours de confirmation.</p>
         <div className="stack">
           {services.slice(0, 4).map(s => <ServiceRow key={s.id} s={s} onOpen={() => go({ name: 'service', id: s.id })} />)}
         </div>
