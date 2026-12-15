@@ -67,3 +67,14 @@ app.get('*', (_req, res) => { res.sendFile(path.join(dist, 'index.html')); });
 
 const port = Number(process.env.PORT) || 3000;
 app.listen(port, () => console.log(`DIFPROGLOBAL à l'écoute sur le port ${port}`));
+
+// Maintien en éveil (offre gratuite de Render : arrêt après ~15 min sans visite).
+// Le serveur s'appelle lui-même par son adresse publique toutes les 10 min ; Render la fournit dans RENDER_EXTERNAL_URL.
+// Mettre KEEP_AWAKE=0 pour désactiver. Ne remplace pas un contrôle externe (cron-job.org), seul capable de réveiller un service déjà endormi.
+const selfUrl = process.env.RENDER_EXTERNAL_URL;
+if (selfUrl && process.env.KEEP_AWAKE !== '0') {
+  const ping = () => fetch(selfUrl.replace(/\/$/, '') + '/api/health', { signal: AbortSignal.timeout(20000) })
+    .then(r => { if (!r.ok) console.warn('keep-awake: réponse', r.status); })
+    .catch(() => console.warn('keep-awake: échec du ping'));
+  setInterval(ping, 10 * 60 * 1000).unref();
+}
